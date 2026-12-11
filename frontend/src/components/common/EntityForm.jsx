@@ -4,9 +4,9 @@ import api from '../../services/api'
 
 const emptyRecords = []
 
-export default function EntityForm({ config, record, onSubmit, onCancel, guestRecords = emptyRecords, roomRecords = emptyRecords, roomTypeRecords = emptyRecords }) {
+export default function EntityForm({ config, record, onSubmit, onCancel, guestRecords = emptyRecords, roomRecords = emptyRecords, roomTypeRecords = emptyRecords, lockRoom = false, submitLabel = 'حفظ البيانات' }) {
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm({
-    defaultValues: record ? { ...record, status: record.operationalStatus || record.status } : { numberOfGuests: 1 },
+    defaultValues: { numberOfGuests: 1, ...(record || {}), ...(record ? { status: record.operationalStatus || record.status } : {}) },
   })
   const checkIn = watch('checkIn')
   const checkOut = watch('checkOut')
@@ -71,7 +71,7 @@ export default function EntityForm({ config, record, onSubmit, onCancel, guestRe
               <input
                 className="form-input"
                 type={type}
-                readOnly={config.view === 'rooms' && name === 'price'}
+                readOnly={(config.view === 'rooms' && name === 'price') || (lockRoom && name === 'room')}
                 step={type === 'number' ? 'any' : undefined}
                 list={name === 'guest' && guestRecords.length ? 'reservation-guest-options' : name === 'room' && roomRecords.length ? 'reservation-room-options' : undefined}
                 placeholder={name === 'guest' ? 'ابحث بالاسم أو اكتب اسم نزيل جديد' : type === 'url' ? 'https://...' : ''}
@@ -99,7 +99,7 @@ export default function EntityForm({ config, record, onSubmit, onCancel, guestRe
         ))}
       </div>
       <div className="flex justify-start gap-3 border-t border-[#ECEAE3] pt-5">
-        <button type="submit" className="button-primary">حفظ البيانات</button>
+        <button type="submit" className="button-primary">{submitLabel}</button>
         <button type="button" className="button-secondary" onClick={onCancel}>إلغاء</button>
       </div>
     </form>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, SlidersHorizontal, ChevronRight, ChevronLeft, BedDouble, Users, Wifi, Coffee, Waves, Sparkles, Trash2, AlertTriangle } from 'lucide-react'
+import { Search, SlidersHorizontal, ChevronRight, ChevronLeft, BedDouble, Users, Wifi, Coffee, Waves, Sparkles, Trash2, AlertTriangle, CalendarPlus } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useSearchParams } from 'react-router-dom'
 import { useHotelData } from '../../context/DataContext'
@@ -9,6 +9,7 @@ import Modal from './Modal'
 import EntityForm from './EntityForm'
 import DataTable from './DataTable'
 import StatusBadge from './StatusBadge'
+import { pageConfig } from '../../data/pageConfig'
 
 const pageSize = 6
 const managerManagedCollections = new Set(['rooms', 'roomTypes', 'services'])
@@ -32,7 +33,7 @@ function RecordDetails({ record, config, history = [] }) {
   </>
 }
 
-function ImageCards({ rows, onEdit, onDelete, onView, config, canManage }) {
+function ImageCards({ rows, onEdit, onDelete, onView, onBook, config, canManage }) {
   const isRoom = config.view === 'rooms'
   return <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
     {rows.map((row) => <article key={row.id} className="overflow-hidden rounded-2xl border border-[#E8E5DC] bg-white shadow-card">
@@ -53,7 +54,10 @@ function ImageCards({ rows, onEdit, onDelete, onView, config, canManage }) {
           {(isRoom ? [BedDouble, Wifi, Coffee] : [Sparkles, Users, Waves]).map((Icon, index) => <span key={index} className="inline-flex items-center gap-1 rounded-full bg-[#F6F5F0] px-2.5 py-1"><Icon size={13} />{index === 0 ? (isRoom ? 'إقامة فاخرة' : 'ضيافة راقية') : index === 1 ? 'خدمة مميزة' : 'راحة متكاملة'}</span>)}
         </div>}
         <div className="mt-5 flex items-center justify-between border-t border-[#EEECE5] pt-4">
-          <button className="text-sm font-semibold text-forest hover:text-[#47685C]" onClick={() => onView(row)}>عرض التفاصيل</button>
+          <div className="flex items-center gap-3">
+            <button className="text-sm font-semibold text-forest hover:text-[#47685C]" onClick={() => onView(row)}>عرض التفاصيل</button>
+            {isRoom && row.status === 'متاحة' && <button type="button" className="button-primary !h-10 !px-3 !text-xs" onClick={() => onBook?.(row)}><CalendarPlus size={15} />احجز الآن</button>}
+          </div>
           {canManage && <div className="flex gap-1"><button className="icon-button" title="تعديل" onClick={() => onEdit(row)}><SlidersHorizontal size={15} /></button><button className="icon-button text-[#A34F49]" title="حذف" onClick={() => onDelete(row)}><Trash2 size={15} /></button></div>}
         </div>
       </div>
@@ -91,11 +95,15 @@ export default function EntityPage({ collection, config }) {
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentRows = filtered.slice((page - 1) * pageSize, page * pageSize)
   const openNew = () => setModal({ mode: 'create' })
+  const bookRoom = (room) => setModal({ mode: 'book', record: { room: room.number, nightlyRate: room.price } })
   const save = async (values) => {
     try {
       if (modal.mode === 'edit') {
         await updateRecord(collection, recordId(collection, modal.record), values)
         toast.success(`تم تحديث ${config.singular} بنجاح`)
+      } else if (modal.mode === 'book') {
+        await addRecord('reservations', { ...values, room: modal.record.room, nightlyRate: modal.record.nightlyRate })
+        toast.success(`تم حجز الغرفة ${modal.record.room} بنجاح`)
       } else {
         await addRecord(collection, values)
         toast.success(`تمت إضافة ${config.singular} بنجاح`)
@@ -140,7 +148,7 @@ export default function EntityPage({ collection, config }) {
 
     <div className="overflow-hidden rounded-2xl border border-[#EAE8E0] bg-white shadow-card">
       {config.view ? <div className="p-4 sm:p-6">
-        {currentRows.length ? <ImageCards rows={currentRows} config={config} canManage={canManage} onView={(record) => setModal({ mode: 'view', record })} onEdit={(record) => setModal({ mode: 'edit', record })} onDelete={remove} />
+        {currentRows.length ? <ImageCards rows={currentRows} config={config} canManage={canManage} onView={(record) => setModal({ mode: 'view', record })} onEdit={(record) => setModal({ mode: 'edit', record })} onDelete={remove} onBook={bookRoom} />
           : <p className="p-12 text-center text-sm text-muted">لا توجد نتائج مطابقة.</p>}
       </div> : <DataTable rows={currentRows} columns={config.columns} sort={sort} onSort={onSort} onEdit={(record) => setModal({ mode: 'edit', record })} onView={(record) => setModal({ mode: 'view', record })} onDelete={canDelete ? remove : undefined} />}
       <div className="flex items-center justify-between border-t border-[#EEECE5] px-5 py-4">
@@ -154,7 +162,7 @@ export default function EntityPage({ collection, config }) {
     </div>
     {modal && <Modal
       wide={modal.mode === 'view'}
-      title={modal.mode === 'create' ? `إضافة ${config.singular} جديد` : modal.mode === 'edit' ? `تعديل بيانات ${config.singular}` : modal.mode === 'delete' ? 'تأكيد الحذف' : `تفاصيل ${config.singular}`}
+      title={modal.mode === 'book' ? `حجز الغرفة ${modal.record.room}` : modal.mode === 'create' ? `إضافة ${config.singular} جديد` : modal.mode === 'edit' ? `تعديل بيانات ${config.singular}` : modal.mode === 'delete' ? 'تأكيد الحذف' : `تفاصيل ${config.singular}`}
       onClose={() => setModal(null)}
     >
       {modal.mode === 'view' ? <RecordDetails record={modal.record} config={config} history={collection === 'guests' ? collections.reservations.filter((reservation) => reservation.guest === modal.record.name) : []} />
@@ -172,12 +180,14 @@ export default function EntityPage({ collection, config }) {
               <Trash2 size={16} />{deleting ? 'جارٍ الحذف...' : 'تأكيد الحذف'}
             </button>
           </div>
-        </div> : <EntityForm
-          config={config}
+        </div>         : <EntityForm
+          config={modal.mode === 'book' ? pageConfig.reservations : config}
           record={modal.record}
-          guestRecords={collection === 'reservations' ? collections.guests : []}
-          roomRecords={collection === 'reservations' ? collections.rooms : []}
+          guestRecords={modal.mode === 'book' || collection === 'reservations' ? collections.guests : []}
+          roomRecords={modal.mode === 'book' || collection === 'reservations' ? collections.rooms : []}
           roomTypeRecords={collection === 'rooms' ? collections.roomTypes : []}
+          lockRoom={modal.mode === 'book'}
+          submitLabel={modal.mode === 'book' ? 'تأكيد الحجز' : 'حفظ البيانات'}
           onSubmit={save}
           onCancel={() => setModal(null)}
         />}
