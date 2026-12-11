@@ -263,7 +263,7 @@ app.put('/api/guests/:id', async (req, res) => {
   ok(res, { id: `GST-${String(id).padStart(4, '0')}`, guestId: id, name: req.body.name, phone: req.body.phone, email: req.body.email || '', nationality: req.body.nationality || '', visits: req.body.visits || 0, type: req.body.type || 'عادي' }, 'Guest updated')
 })
 
-app.delete('/api/guests/:id', async (req, res) => {
+app.delete('/api/guests/:id', authorize('manager'), async (req, res) => {
   const id = asGuestInt(req.params.id)
   await requireRecord('guests', 'guest_id', id, 'Guest')
   await db.prepare('DELETE FROM guests WHERE guest_id = ?').run(id)

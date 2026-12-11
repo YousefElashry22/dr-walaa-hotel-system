@@ -72,7 +72,9 @@ describe('Dar Al-Diyafa API', () => {
     expect(reservations.body.data.some((reservation) => reservation.id === created.body.data.id)).toBe(true)
 
     await request(app).delete(`/api/reservations/${created.body.data.reservationId}`).set(headers)
-    await request(app).delete(`/api/guests/${createdGuest.guestId}`).set(headers)
+    const manager = await registerAndLogin('manager')
+    const managerHeaders = { Authorization: `Bearer ${manager.token}` }
+    expect((await request(app).delete(`/api/guests/${createdGuest.guestId}`).set(managerHeaders)).status).toBe(200)
   })
 
   it('labels reserved rooms and filters availability by stay dates', async () => {
@@ -126,10 +128,12 @@ describe('Dar Al-Diyafa API', () => {
     expect(occupiedRoom.guestName).toBe('نزيل مقيم')
 
     await request(app).delete(`/api/reservations/${occupiedReservation.body.data.reservationId}`).set(headers)
-    await request(app).delete(`/api/guests/${residentGuest.body.data.guestId}`).set(headers)
+    const manager = await registerAndLogin('manager')
+    const managerHeaders = { Authorization: `Bearer ${manager.token}` }
+    expect((await request(app).delete(`/api/guests/${residentGuest.body.data.guestId}`).set(managerHeaders)).status).toBe(200)
     await request(app).delete(`/api/reservations/${reservation.body.data.reservationId}`).set(headers)
     const guest = (await request(app).get('/api/guests').set(headers)).body.data.find((item) => item.phone === phone)
-    await request(app).delete(`/api/guests/${guest.guestId}`).set(headers)
+    expect((await request(app).delete(`/api/guests/${guest.guestId}`).set(managerHeaders)).status).toBe(200)
   })
 
   it('rejects calendar dates that do not exist', async () => {
@@ -240,8 +244,8 @@ describe('Dar Al-Diyafa API', () => {
     const headers = { Authorization: `Bearer ${login.token}` }
 
     const protectedDelete = await request(app).delete('/api/guests/1').set(headers)
-    expect(protectedDelete.status).toBe(409)
-    expect(protectedDelete.body.message).toContain('لا يمكن حذف هذا السجل')
+    expect(protectedDelete.status).toBe(403)
+    expect(protectedDelete.body.message).toBe('ليس لديك صلاحية لتنفيذ هذا الإجراء')
 
     const invalid = await request(app).post('/api/guests').set(headers).send({ name: 'Audit Guest' })
     expect(invalid.status).toBe(400)
@@ -263,8 +267,14 @@ describe('Dar Al-Diyafa API', () => {
     })
     expect(updated.status).toBe(200)
 
-    const deleted = await request(app).delete(`/api/guests/${id}`).set(headers)
-    expect(deleted.status).toBe(200)
+    const employeeDelete = await request(app).delete(`/api/guests/${id}`).set(headers)
+    expect(employeeDelete.status).toBe(403)
+
+    const manager = await registerAndLogin('manager')
+    const managerDelete = await request(app)
+      .delete(`/api/guests/${id}`)
+      .set({ Authorization: `Bearer ${manager.token}` })
+    expect(managerDelete.status).toBe(200)
   })
 
   it('allows a manager to delete a guest using its displayed identifier', async () => {
@@ -376,6 +386,8 @@ describe('Dar Al-Diyafa API', () => {
   it('creates new guests for confirmed and completed bookings', async () => {
     const login = await registerAndLogin('employee')
     const headers = { Authorization: `Bearer ${login.token}` }
+    const manager = await registerAndLogin('manager')
+    const managerHeaders = { Authorization: `Bearer ${manager.token}` }
 
     for (const [index, status] of ['مؤكد', 'مكتمل'].entries()) {
       const phone = `08${String(Date.now() + index).slice(-9)}`
@@ -394,7 +406,7 @@ describe('Dar Al-Diyafa API', () => {
       const guest = (await request(app).get('/api/guests').set(headers)).body.data.find((row) => row.phone === phone)
       expect(guest).toBeDefined()
       expect((await request(app).delete(`/api/reservations/${created.body.data.reservationId}`).set(headers)).status).toBe(200)
-      expect((await request(app).delete(`/api/guests/${guest.guestId}`).set(headers)).status).toBe(200)
+      expect((await request(app).delete(`/api/guests/${guest.guestId}`).set(managerHeaders)).status).toBe(200)
     }
   })
 

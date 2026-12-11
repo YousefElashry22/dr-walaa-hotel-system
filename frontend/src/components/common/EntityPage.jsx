@@ -65,6 +65,7 @@ export default function EntityPage({ collection, config }) {
   const { collections, loading, error, addRecord, updateRecord, deleteRecord } = useHotelData()
   const { isManager } = useAuth()
   const canManage = isManager || !managerManagedCollections.has(collection)
+  const canDelete = collection !== 'guests' || isManager
   const [params] = useSearchParams()
   const [search, setSearch] = useState(params.get('search') || '')
   const [statusFilter, setStatusFilter] = useState('')
@@ -141,7 +142,7 @@ export default function EntityPage({ collection, config }) {
       {config.view ? <div className="p-4 sm:p-6">
         {currentRows.length ? <ImageCards rows={currentRows} config={config} canManage={canManage} onView={(record) => setModal({ mode: 'view', record })} onEdit={(record) => setModal({ mode: 'edit', record })} onDelete={remove} />
           : <p className="p-12 text-center text-sm text-muted">لا توجد نتائج مطابقة.</p>}
-      </div> : <DataTable rows={currentRows} columns={config.columns} sort={sort} onSort={onSort} onEdit={(record) => setModal({ mode: 'edit', record })} onView={(record) => setModal({ mode: 'view', record })} onDelete={remove} />}
+      </div> : <DataTable rows={currentRows} columns={config.columns} sort={sort} onSort={onSort} onEdit={(record) => setModal({ mode: 'edit', record })} onView={(record) => setModal({ mode: 'view', record })} onDelete={canDelete ? remove : undefined} />}
       <div className="flex items-center justify-between border-t border-[#EEECE5] px-5 py-4">
         <span className="text-xs text-muted">عرض {filtered.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filtered.length)} من {filtered.length}</span>
         <div className="flex items-center gap-2">
