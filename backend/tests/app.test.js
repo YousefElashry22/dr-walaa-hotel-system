@@ -410,6 +410,100 @@ describe('Dar Al-Diyafa API', () => {
     expect((await request(app).delete(`/api/room-types/${roomType.body.data.roomTypeId}`).set(headers)).status).toBe(200)
   })
 
+  it('persists and removes all hotel records through the API', async () => {
+    const login = await registerAndLogin('manager')
+    const headers = { Authorization: `Bearer ${login.token}` }
+    const database = await openDatabase(config)
+    const assertStored = async (table, column, id, expected) => {
+      const row = await database.prepare(`SELECT 1 FROM ${table} WHERE ${column} = ?`).get(id)
+      expect(Boolean(row)).toBe(expected)
+    }
+
+    try {
+      const suffix = Date.now()
+      const roomType = await request(app).post('/api/room-types').set(headers).send({
+        name: `Database Check ${suffix}`,
+        description: 'Temporary persistence check',
+        capacity: 2,
+        price: 250,
+      })
+      expect(roomType.status).toBe(201)
+
+      const room = await request(app).post('/api/rooms').set(headers).send({
+        number: `T${suffix}`,
+        type: roomType.body.data.name,
+        status: 'متاحة',
+      })
+      expect(room.status).toBe(201)
+
+      const guest = await request(app).post('/api/guests').set(headers).send({
+        name: 'Database Check Guest',
+        phone: `09${String(suffix).slice(-9)}`,
+      })
+      expect(guest.status).toBe(201)
+
+      const employee = await request(app).post('/api/employees').set(headers).send({
+        name: 'Database Check Employee',
+        email: `database-check-${suffix}@example.com`,
+        phone: `015${String(suffix).slice(-8)}`,
+        role: 'Receptionist',
+        salary: 5000,
+      })
+      expect(employee.status).toBe(201)
+
+      const service = await request(app).post('/api/services').set(headers).send({
+        name: `Database Check Service ${suffix}`,
+        description: 'Temporary persistence check',
+        price: 50,
+      })
+      expect(service.status).toBe(201)
+
+      const reservation = await request(app).post('/api/reservations').set(headers).send({
+        guest: guest.body.data.name,
+        guestPhone: guest.body.data.phone,
+        room: room.body.data.number,
+        checkIn: '2031-05-10',
+        checkOut: '2031-05-12',
+        numberOfGuests: 1,
+        nightlyRate: 250,
+        status: 'مؤكد',
+      })
+      expect(reservation.status).toBe(201)
+
+      const payment = await request(app).post('/api/payments').set(headers).send({
+        reservation: reservation.body.data.reservationId,
+        method: 'نقداً',
+        amount: 50,
+        status: 'معلق',
+        date: '2031-05-10',
+      })
+      expect(payment.status).toBe(201)
+
+      const records = [
+        ['room_types', 'room_type_id', roomType.body.data.roomTypeId],
+        ['rooms', 'room_id', room.body.data.roomId],
+        ['guests', 'guest_id', guest.body.data.guestId],
+        ['employees', 'employee_id', employee.body.data.employeeId],
+        ['services', 'service_id', service.body.data.serviceId],
+        ['reservations', 'reservation_id', reservation.body.data.reservationId],
+        ['payments', 'payment_id', payment.body.data.paymentId],
+      ]
+      for (const [table, column, id] of records) await assertStored(table, column, id, true)
+
+      expect((await request(app).delete(`/api/payments/${payment.body.data.paymentId}`).set(headers)).status).toBe(200)
+      expect((await request(app).delete(`/api/reservations/${reservation.body.data.reservationId}`).set(headers)).status).toBe(200)
+      expect((await request(app).delete(`/api/guests/${guest.body.data.guestId}`).set(headers)).status).toBe(200)
+      expect((await request(app).delete(`/api/rooms/${room.body.data.number}`).set(headers)).status).toBe(200)
+      expect((await request(app).delete(`/api/room-types/${roomType.body.data.roomTypeId}`).set(headers)).status).toBe(200)
+      expect((await request(app).delete(`/api/services/${service.body.data.serviceId}`).set(headers)).status).toBe(200)
+      expect((await request(app).delete(`/api/employees/${employee.body.data.employeeId}`).set(headers)).status).toBe(200)
+
+      for (const [table, column, id] of records) await assertStored(table, column, id, false)
+    } finally {
+      await database.close()
+    }
+  })
+
   it('creates new guests for confirmed and completed bookings', async () => {
     const login = await registerAndLogin('employee')
     const headers = { Authorization: `Bearer ${login.token}` }
