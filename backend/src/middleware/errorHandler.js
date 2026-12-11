@@ -4,6 +4,8 @@ export function notFound(req, res) {
 
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error)
+  const foreignKeyFailure = error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY'
+    || /FOREIGN KEY constraint failed/i.test(error.message || '')
   const databaseMessages = {
     SQLITE_CONSTRAINT_FOREIGNKEY: 'لا يمكن حذف هذا السجل لارتباطه بحجوزات أو سجلات أخرى.',
     SQLITE_CONSTRAINT_UNIQUE: 'هذه البيانات مسجلة مسبقاً.',
@@ -17,7 +19,9 @@ export function errorHandler(error, req, res, next) {
   }
   status ||= 500
   if (status >= 500) console.error(error)
-  const message = error.code === 'SQLITE_CONSTRAINT_TRIGGER'
+  const message = foreignKeyFailure
+    ? databaseMessages.SQLITE_CONSTRAINT_FOREIGNKEY
+    : error.code === 'SQLITE_CONSTRAINT_TRIGGER'
     ? error.message.includes('already reserved')
       ? 'الغرفة محجوزة بالفعل خلال هذه التواريخ؛ اختر غرفة أو تواريخ أخرى.'
       : 'لا يمكن حذف هذا السجل لارتباطه بحجوزات أو سجلات أخرى.'

@@ -383,7 +383,11 @@ app.put('/api/employees/:id', async (req, res) => {
 app.delete('/api/employees/:id', async (req, res) => {
   const id = asInt(req.params.id)
   await requireRecord('employees', 'employee_id', id, 'Employee')
-  await db.prepare('DELETE FROM employees WHERE employee_id = ?').run(id)
+  await db.transaction(async (transaction) => {
+    await transaction.prepare('UPDATE users SET employee_id = NULL WHERE employee_id = ?').run(id)
+    await transaction.prepare('UPDATE reservations SET employee_id = NULL WHERE employee_id = ?').run(id)
+    await transaction.prepare('DELETE FROM employees WHERE employee_id = ?').run(id)
+  })
   ok(res, { id: req.params.id })
 })
 

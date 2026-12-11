@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import request from 'supertest'
 import app from '../src/app.js'
+import { config } from '../src/config/environment.js'
+import { openDatabase } from '../src/config/database.js'
 
 describe('Dar Al-Diyafa API', () => {
   const registerAndLogin = async (role = 'employee') => {
@@ -291,6 +293,10 @@ describe('Dar Al-Diyafa API', () => {
 
     const guests = await request(app).get('/api/guests').set(headers)
     expect(guests.body.data.some((guest) => guest.guestId === created.body.data.guestId)).toBe(false)
+
+    const linkedGuest = await request(app).delete('/api/guests/1').set(headers)
+    expect(linkedGuest.status).toBe(409)
+    expect(linkedGuest.body.message).toBe('لا يمكن حذف هذا السجل لارتباطه بحجوزات أو سجلات أخرى.')
   })
 
   it('supports manager CRUD for hotel resources and reports', async () => {
@@ -345,7 +351,19 @@ describe('Dar Al-Diyafa API', () => {
       role: 'Receptionist',
       salary: 5500,
     })).status).toBe(200)
-    expect((await request(app).delete(`/api/employees/${employee.body.data.employeeId}`).set(headers)).status).toBe(200)
+    const database = await openDatabase(config)
+    try {
+      await database.prepare('UPDATE reservations SET employee_id = ? WHERE reservation_id = 1')
+        .run(employee.body.data.employeeId)
+      await database.prepare('UPDATE users SET employee_id = ? WHERE username = ?')
+        .run(employee.body.data.employeeId, login.user.username)
+
+      expect((await request(app).delete(`/api/employees/${employee.body.data.employeeId}`).set(headers)).status).toBe(200)
+      expect((await database.prepare('SELECT employee_id FROM reservations WHERE reservation_id = 1').get()).employee_id).toBeNull()
+      expect((await database.prepare('SELECT employee_id FROM users WHERE username = ?').get(login.user.username)).employee_id).toBeNull()
+    } finally {
+      await database.close()
+    }
 
     const service = await request(app).post('/api/services').set(headers).send({
       name: `Audit Service ${Date.now()}`,
