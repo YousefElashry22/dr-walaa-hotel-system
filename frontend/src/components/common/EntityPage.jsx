@@ -13,6 +13,7 @@ import StatusBadge from './StatusBadge'
 const pageSize = 6
 const managerManagedCollections = new Set(['rooms', 'roomTypes', 'services'])
 const formatCurrency = (value) => `${new Intl.NumberFormat('ar-SA').format(Number(value) || 0)} ر.س`
+const recordId = (collection, record) => collection === 'guests' ? record.guestId ?? record.id : record.id
 
 function RecordDetails({ record, config, history = [] }) {
   return <>
@@ -92,7 +93,7 @@ export default function EntityPage({ collection, config }) {
   const save = async (values) => {
     try {
       if (modal.mode === 'edit') {
-        await updateRecord(collection, modal.record.id, values)
+        await updateRecord(collection, recordId(collection, modal.record), values)
         toast.success(`تم تحديث ${config.singular} بنجاح`)
       } else {
         await addRecord(collection, values)
@@ -108,7 +109,7 @@ export default function EntityPage({ collection, config }) {
     if (!modal || modal.mode !== 'delete') return
     setDeleting(true)
     try {
-      await deleteRecord(collection, modal.record.id)
+      await deleteRecord(collection, recordId(collection, modal.record))
       toast.success(`تم حذف ${config.singular}`)
       setModal(null)
     } catch (requestError) {

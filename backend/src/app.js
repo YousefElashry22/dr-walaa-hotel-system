@@ -112,6 +112,11 @@ const asInt = (value) => {
   return Number(value)
 }
 
+const asGuestInt = (value) => {
+  const numericId = String(value).replace(/^GST-/i, '').replace(/^0+(?=\d)/, '')
+  return asInt(numericId)
+}
+
 const requireFields = (body, fields) => {
   const missing = fields.filter((field) => body[field] === undefined || body[field] === null || String(body[field]).trim() === '')
   if (missing.length) {
@@ -247,7 +252,7 @@ app.post('/api/guests', async (req, res) => {
 })
 
 app.put('/api/guests/:id', async (req, res) => {
-  const id = asInt(req.params.id)
+  const id = asGuestInt(req.params.id)
   await requireRecord('guests', 'guest_id', id, 'Guest')
   requireFields(req.body, ['name', 'phone'])
   if (typeof req.body.name !== 'string' || typeof req.body.phone !== 'string')
@@ -259,7 +264,7 @@ app.put('/api/guests/:id', async (req, res) => {
 })
 
 app.delete('/api/guests/:id', async (req, res) => {
-  const id = asInt(req.params.id)
+  const id = asGuestInt(req.params.id)
   await requireRecord('guests', 'guest_id', id, 'Guest')
   await db.prepare('DELETE FROM guests WHERE guest_id = ?').run(id)
   ok(res, { id: req.params.id })

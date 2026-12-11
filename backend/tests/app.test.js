@@ -267,6 +267,22 @@ describe('Dar Al-Diyafa API', () => {
     expect(deleted.status).toBe(200)
   })
 
+  it('allows a manager to delete a guest using its displayed identifier', async () => {
+    const login = await registerAndLogin('manager')
+    const headers = { Authorization: `Bearer ${login.token}` }
+    const created = await request(app).post('/api/guests').set(headers).send({
+      name: 'Manager Delete Guest',
+      phone: `099${Date.now().toString().slice(-8)}`,
+    })
+    expect(created.status).toBe(201)
+
+    const deleted = await request(app).delete(`/api/guests/${created.body.data.id}`).set(headers)
+    expect(deleted.status).toBe(200)
+
+    const guests = await request(app).get('/api/guests').set(headers)
+    expect(guests.body.data.some((guest) => guest.guestId === created.body.data.guestId)).toBe(false)
+  })
+
   it('supports manager CRUD for hotel resources and reports', async () => {
     const login = await registerAndLogin('manager')
     const headers = { Authorization: `Bearer ${login.token}` }
