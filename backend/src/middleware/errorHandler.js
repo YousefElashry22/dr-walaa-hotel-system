@@ -6,6 +6,8 @@ export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error)
   const foreignKeyFailure = error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY'
     || /FOREIGN KEY constraint failed/i.test(error.message || '')
+  const uniqueFailure = error.code === 'SQLITE_CONSTRAINT_UNIQUE'
+    || /UNIQUE constraint failed/i.test(error.message || '')
   const databaseMessages = {
     SQLITE_CONSTRAINT_FOREIGNKEY: 'لا يمكن حذف هذا السجل لارتباطه بحجوزات أو سجلات أخرى.',
     SQLITE_CONSTRAINT_UNIQUE: 'هذه البيانات مسجلة مسبقاً.',
@@ -15,11 +17,17 @@ export function errorHandler(error, req, res, next) {
   }
   let status = error.status
   if (!status && error.code?.startsWith('SQLITE_CONSTRAINT')) {
-    status = /UNIQUE|PRIMARYKEY|FOREIGNKEY|TRIGGER/.test(error.code) ? 409 : 400
+    status = uniqueFailure || foreignKeyFailure || /PRIMARYKEY|TRIGGER/.test(error.code) ? 409 : 400
   }
   status ||= 500
   if (status >= 500) console.error(error)
-  const message = foreignKeyFailure
+  const message = uniqueFailure
+    ? /employees\.email/i.test(error.message || '')
+    ? 'البريد الإلكتروني مستخدم بالفعل.'
+    : /employees\.phone/i.test(error.message || '')
+      ? 'رقم التواصل مستخدم بالفعل.'
+      : databaseMessages.SQLITE_CONSTRAINT_UNIQUE
+    : foreignKeyFailure
     ? databaseMessages.SQLITE_CONSTRAINT_FOREIGNKEY
     : error.code === 'SQLITE_CONSTRAINT_TRIGGER'
     ? error.message.includes('already reserved')

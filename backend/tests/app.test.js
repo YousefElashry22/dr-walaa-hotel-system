@@ -344,6 +344,15 @@ describe('Dar Al-Diyafa API', () => {
     })
     expect(employee.status).toBe(201)
     expect((await request(app).get('/api/employees').set(headers)).body.data.some((item) => item.employeeId === employee.body.data.employeeId)).toBe(true)
+    const duplicateEmail = await request(app).post('/api/employees').set(headers).send({
+      name: 'Duplicate Employee',
+      email: employee.body.data.email,
+      phone: `014${Date.now().toString().slice(-8)}`,
+      role: 'Receptionist',
+      salary: 5000,
+    })
+    expect(duplicateEmail.status).toBe(409)
+    expect(duplicateEmail.body.message).toBe('البريد الإلكتروني مستخدم بالفعل.')
     expect((await request(app).put(`/api/employees/${employee.body.data.employeeId}`).set(headers).send({
       name: 'Audit Employee Updated',
       email: `updated-${Date.now()}@example.com`,
